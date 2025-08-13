@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Maze Game with Levels</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      background: linear-gradient(135deg, #89f7fe, #66a6ff);
+      color: #222;
+    }
+
+    h1 {
+      margin: 10px 0;
+      color: #1c1c1c;
+      text-shadow: 1px 1px #fff;
+    }
+
+    #level {
+      font-size: 20px;
+      margin-bottom: 20px;
+    }
+
+    #game {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 2px;
+      width: 90vw;
+      max-width: 320px;
+      aspect-ratio: 1;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 6vw;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+    }
+
+    .wall   { background: #333; }
+    .empty  { background: #fefefe; }
+    .start  { background: #28a745; color: white; }
+    .goal   { background: #ffc107; }
+    .player { background: #17a2b8; color: white; }
+
+    #controls {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #controls .row {
+      display: flex;
+      gap: 10px;
+    }
+
+    #controls button {
+      font-size: 24px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      background-color: #fff;
+      border: 2px solid #555;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #controls button:hover {
+      background-color: #e0e0e0;
+    }
+
+    @media (min-width: 600px) {
+      .cell {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🌟 Maze Challenge</h1>
+  <h2 id="level">Level 1</h2>
+  <div id="game"></div>
+
+  <div id="controls">
+    <div class="row">
+      <button onclick="movePlayer(0, -1)">⬆️</button>
+    </div>
+    <div class="row">
+      <button onclick="movePlayer(-1, 0)">⬅️</button>
+      <button onclick="movePlayer(1, 0)">➡️</button>
+    </div>
+    <div class="row">
+      <button onclick="movePlayer(0, 1)">⬇️</button>
+    </div>
+  </div>
+
+  <script>
+    const gridSize = 5;
+    let gridData = [];
+    let playerPos = { x: 0, y: 0 };
+    let currentLevel = 1;
+
+    const game = document.getElementById("game");
+    const levelDisplay = document.getElementById("level");
+
+    function generateRandomGrid() {
+      while (true) {
+        gridData = [];
+
+        for (let y = 0; y < gridSize; y++) {
+          const row = [];
+          for (let x = 0; x < gridSize; x++) {
+            const wallChance = Math.min(0.2 + currentLevel * 0.02, 0.4);
+            row.push(Math.random() < wallChance ? 'W' : ' ');
+          }
+          gridData.push(row);
+        }
+
+        const start = getRandomEmptyCell();
+        const goal = getFarthestEmptyCell(start);
+
+        gridData[start.y][start.x] = 'S';
+        gridData[goal.y][goal.x] = 'G';
+        playerPos = { ...start };
+
+        if (isSolvable(start, goal)) break;
+      }
+    }
+
+    function getRandomEmptyCell(exclude = null) {
+      let x, y;
+      do {
+        x = Math.floor(Math.random() * gridSize);
+        y = Math.floor(Math.random() * gridSize);
+      } while (
+        gridData[y][x] === 'W' ||
+        (exclude && x === exclude.x && y === exclude.y)
+      );
+      return { x, y };
+    }
+
+    function getFarthestEmptyCell(from) {
+      let farthest = null;
+      let maxDistance = -1;
+
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          if (gridData[y][x] !== 'W' && !(x === from.x && y === from.y)) {
+            const distance = Math.abs(x - from.x) + Math.abs(y - from.y);
+            if (distance > maxDistance) {
+              maxDistance = distance;
+              farthest = { x, y };
+            }
+          }
+        }
+      }
+
+      return farthest || getRandomEmptyCell(from);
+    }
+
+    function renderGrid() {
+      game.innerHTML = "";
+      for (let y = 0; y < gridData.length; y++) {
+        for (let x = 0; x < gridData[y].length; x++) {
+          const cell = document.createElement("div");
+          cell.classList.add("cell");
+
+          const value = gridData[y][x];
+
+          if (playerPos.x === x && playerPos.y === y) {
+            cell.classList.add("player");
+            cell.textContent = "😀";
+          } else if (value === 'W') {
+            cell.classList.add("wall");
+          } else if (value === 'S') {
+            cell.classList.add("start");
+          } else if (value === 'G') {
+            cell.classList.add("goal");
+          } else {
+            cell.classList.add("empty");
+          }
+
+          game.appendChild(cell);
+        }
+      }
+
+      levelDisplay.textContent = `Level ${currentLevel}`;
+    }
+
+    function isWalkable(x, y) {
+      return (
+        x >= 0 &&
+        y >= 0 &&
+        y < gridSize &&
+        x < gridSize &&
+        gridData[y][x] !== 'W'
+      );
+    }
+
+    function movePlayer(dx, dy) {
+      const newX = playerPos.x + dx;
+      const newY = playerPos.y + dy;
+
+      if (isWalkable(newX, newY)) {
+        playerPos.x = newX;
+        playerPos.y = newY;
+        renderGrid();
+
+        if (gridData[newY][newX] === 'G') {
+          setTimeout(() => {
+            alert(`🎉 You reached the goal! Starting Level ${currentLevel + 1}`);
+            currentLevel++;
+            generateRandomGrid();
+            renderGrid();
+          }, 100);
+        }
+      }
+    }
+
+    document.addEventListener("keydown", e => {
+      switch (e.key) {
+        case "ArrowUp": movePlayer(0, -1); break;
+        case "ArrowDown": movePlayer(0, 1); break;
+        case "ArrowLeft": movePlayer(-1, 0); break;
+        case "ArrowRight": movePlayer(1, 0); break;
+      }
+    });
+
+    function isSolvable(start, goal) {
+      const visited = Array.from({ length: gridSize }, () => Array(gridSize).fill(false));
+      const queue = [start];
+      visited[start.y][start.x] = true;
+
+      const dirs = [
+        { dx: 1, dy: 0 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 0, dy: -1 }
+      ];
+
+      while (queue.length) {
+        const { x, y } = queue.shift();
+        if (x === goal.x && y === goal.y) return true;
+
+        for (const { dx, dy } of dirs) {
+          const nx = x + dx;
+          const ny = y + dy;
+
+          if (
+            nx >= 0 && ny >= 0 && nx < gridSize && ny < gridSize &&
+            !visited[ny][nx] && gridData[ny][nx] !== 'W'
+          ) {
+            visited[ny][nx] = true;
+            queue.push({ x: nx, y: ny });
+          }
+        }
+      }
+
+      return false;
+    }
+
+    // Init
+    generateRandomGrid();
+    renderGrid();
+  </script>
+
+</body>
+</html>
